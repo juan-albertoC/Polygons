@@ -1,0 +1,56 @@
+# ---- Android build Gradle ----
+.gradle/
+build/
+*/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# ---- Android Studio IDEs ----
+.idea/
+*.iml
+*.ipr
+*.iws
+*.bak
+# ----  /.idea/workspace.xml  /.idea/libraries  ----
+
+# ---- Logs y caches ----
+*.log
+*.cache
+*.temp
+*.tmp
+
+# ---- Configuración de sistema ----
+.DS_Store
+Thumbs.db
+
+# ---- Capturas y pruebas ----
+captures/
+output.json
+
+# ---- NDK ----
+obj/
+*.so
+
+# ---- Local config ----
+local.properties
+gradle.properties
+secrets.properties
+
+# ---- Android Signed APKs y Keystores jks (si generas APK firmados) ----
+*.apk
+*.ap_
+*.dex
+*.class
+*.aab
+*.keystore
+*.jks
+
+# ---- Google Services (manténlo privado si es sensible) ----
+# Si usas Firebase o claves privadas, ignóralas aquí
+google-services.json
+
+
+/captures
+.externalNativeBuild
+/play-services-maps-10.2.0
+/app/libs
+.java-version
