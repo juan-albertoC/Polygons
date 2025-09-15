@@ -16,6 +16,12 @@ package com.example.polygons;
 import android.os.Bundle;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import android.graphics.Color;
+import android.location.Location;
+import android.util.Log;
+
+
+
 import com.google.android.gms.maps.CameraUpdateFactory;
 import com.google.android.gms.maps.GoogleMap;
 import com.google.android.gms.maps.OnMapReadyCallback;
@@ -29,15 +35,24 @@ import com.google.android.gms.maps.model.JointType;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.PatternItem;
 import com.google.android.gms.maps.model.Polygon;
+import com.google.android.gms.maps.model.MarkerOptions;
 import com.google.android.gms.maps.model.PolygonOptions;
 import com.google.android.gms.maps.model.Polyline;
 import com.google.android.gms.maps.model.PolylineOptions;
+
+import com.google.maps.android.data.Geometry;
+import com.google.maps.android.data.kml.KmlContainer;
+import com.google.maps.android.data.kml.KmlLayer;
+import com.google.maps.android.data.kml.KmlPlacemark;
+
 import com.google.android.gms.maps.model.RoundCap;
+import java.io.IOException;
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import com.google.maps.android.data.kml.KmlLayer;
 import org.xmlpull.v1.XmlPullParserException;
-import java.io.IOException;
+
 
 
 
@@ -54,6 +69,9 @@ public class PolyActivity extends AppCompatActivity
 
     // [START EXCLUDE]
     // [START maps_poly_activity_get_map_async]
+
+    private GoogleMap googleMap;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -83,79 +101,116 @@ public class PolyActivity extends AppCompatActivity
         // [START maps_poly_activity_add_polyline_set_tag]
         // [START maps_poly_activity_add_polyline]
 
-        try {
-            KmlLayer kmlLayer = new KmlLayer(googleMap, R.raw.batman, getApplicationContext());
-            kmlLayer.addLayerToMap();
-        } catch (XmlPullParserException | IOException e) {
-            e.printStackTrace();
+
+        googleMap.getUiSettings().setZoomControlsEnabled(true);
+        googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(19.4326, -99.1332), 12));
+
+
+        List<LatLng> routeCoords = new ArrayList<>();
 
 
 
+            try {
+                // Cargar el archivo KML desde res/raw/batman.kml
+                KmlLayer kmlLayer = new KmlLayer(googleMap, R.raw.batman, getApplicationContext());
+                kmlLayer.addLayerToMap();  //agregar al mapa
+
+                // Recorrer los placemark del KML
+                for (KmlContainer container : kmlLayer.getContainers()) {
+                    for (KmlPlacemark placemark : container.getPlacemarks()) {
+                        Geometry geometry = placemark.getGeometry();
+
+                        //extraer las coordenadas con LineString
+                        if ("LineString".equals(geometry.getGeometryType())) {
+                            @SuppressWarnings("unchecked")
+                            List<LatLng> coords = (List<LatLng>) geometry.getGeometryObject();
+                            routeCoords.addAll(coords);  //guardar en estructura routeCoords para analisis posterior
+
+                            // Cerrar el contorno si no está cerrado
+                            if (!coords.get(0).equals(coords.get(coords.size() - 1))) {
+                                coords.add(coords.get(0));
+                            }
+
+                            //  Dibujar polígono relleno estilo Batman polygonOptions con borde negro y relleno transparente
+                            PolygonOptions batmanPolygon = new PolygonOptions()
+                                    .addAll(coords)
+                                    .strokeColor(Color.BLACK)
+                                    .strokeWidth(4f)
+                                    .fillColor(Color.argb(100, 0, 0, 0)); // Negro semitransparente
+
+                            googleMap.addPolygon(batmanPolygon);
+
+                            //  Añadir marcadores de inicio, fin e intermedios
+                            if (!coords.isEmpty()) {
+                                LatLng startPoint = coords.get(0);
+                                LatLng endPoint = coords.get(coords.size() - 1);
+
+                                googleMap.addMarker(new MarkerOptions()
+                                        .position(startPoint)
+                                        .title("Inicio")
+                                        .snippet("Hora: 08:00 AM"));
+
+                                googleMap.addMarker(new MarkerOptions()
+                                        .position(endPoint)
+                                        .title("Fin")
+                                        .snippet("Hora: 09:15 AM"));
+
+                                if (coords.size() > 5) {
+                                    googleMap.addMarker(new MarkerOptions()
+                                            .position(coords.get(2))
+                                            .title("Punto Intermedio 1")
+                                            .snippet("Parada técnica"));
+
+                                    googleMap.addMarker(new MarkerOptions()
+                                            .position(coords.get(4))
+                                            .title("Punto Intermedio 2")
+                                            .snippet("Punto de control"));
+                                }
+                                //se centra la camara en el inicio
+                                googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(startPoint, 14f));
+                            }
+                        }
+                    }
+                }
+
+            } catch (XmlPullParserException | IOException e) {
+                e.printStackTrace();
+                Toast.makeText(this, "Error cargando KML: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+
+        //Calcular estadísticas básicas
+        float totalDistance = 0f;
+        for (int i = 0; i < routeCoords.size() - 1; i++) {
+            float[] results = new float[1];
+            Location.distanceBetween(    //Distancia acumulada
+                    routeCoords.get(i).latitude, routeCoords.get(i).longitude,
+                    routeCoords.get(i + 1).latitude, routeCoords.get(i + 1).longitude,
+                    results
+            );
+            totalDistance += results[0];
         }
-        Polyline polyline1 = googleMap.addPolyline(new PolylineOptions()
-                .clickable(true)
-                .add(
-                        new LatLng(-35.016, 143.321),
-                        new LatLng(-34.747, 145.592),
-                        new LatLng(-34.364, 147.891),
-                        new LatLng(-33.501, 150.217),
-                        new LatLng(-32.306, 149.248),
-                        new LatLng(-32.491, 147.309)));
-        // [END maps_poly_activity_add_polyline]
-        // [START_EXCLUDE silent]
-        // Store a data object with the polyline, used here to indicate an arbitrary type.
-        polyline1.setTag("A");
-        // [END maps_poly_activity_add_polyline_set_tag]
-        // Style the polyline.
-        stylePolyline(polyline1);
 
+        int totalPoints = routeCoords.size();
+        int secondsPerPoint = 5; // Simulación: cada punto = 5s segundos por punto
+        int totalTimeSeconds = totalPoints * secondsPerPoint;
 
-        Polyline polyline2 = googleMap.addPolyline(new PolylineOptions()
-                .clickable(true)
-                .add(
-                        new LatLng(-29.501, 119.700),
-                        new LatLng(-27.456, 119.672),
-                        new LatLng(-25.971, 124.187),
-                        new LatLng(-28.081, 126.555),
-                        new LatLng(-28.848, 124.229),
-                        new LatLng(-28.215, 123.938)));
-        polyline2.setTag("B");
-        stylePolyline(polyline2);
+        float averageSpeedMps = totalTimeSeconds > 0 ? totalDistance / totalTimeSeconds : 0;
+        float averageSpeedKph = (averageSpeedMps * 3600) / 1000;
 
-        // [START maps_poly_activity_add_polygon]
-        // Add polygons to indicate areas on the map.
-        Polygon polygon1 = googleMap.addPolygon(new PolygonOptions()
-                .clickable(true)
-                .add(
-                        new LatLng(-27.457, 153.040),
-                        new LatLng(-33.852, 151.211),
-                        new LatLng(-37.813, 144.962),
-                        new LatLng(-34.928, 138.599)));
-        // Store a data object with the polygon, used here to indicate an arbitrary type.
-        polygon1.setTag("alpha");
-        // [END maps_poly_activity_add_polygon]
-        // Style the polygon.
-        stylePolygon(polygon1);
+        //  Resumen en logcat
+        if (!routeCoords.isEmpty()) {
+            String resumen = "Resumen del recorrido:\n" +
+                    "Puntos: " + totalPoints + "\n" +
+                    "Distancia total: " + totalDistance + " m\n" +
+                    "Tiempo estimado: " + totalTimeSeconds + " s\n" +
+                    "Velocidad promedio: " + averageSpeedKph + " km/h\n" +
+                    "Inicio: " + routeCoords.get(0) + "\n" +
+                    "Fin: " + routeCoords.get(routeCoords.size() - 1);
 
-        Polygon polygon2 = googleMap.addPolygon(new PolygonOptions()
-                .clickable(true)
-                .add(
-                        new LatLng(-31.673, 128.892),
-                        new LatLng(-31.952, 115.857),
-                        new LatLng(-17.785, 122.258),
-                        new LatLng(-12.4258, 130.7932)));
-        polygon2.setTag("beta");
-        stylePolygon(polygon2);
-        // [END_EXCLUDE]
-
-        // Position the map's camera near Alice Springs in the center of Australia,
-        // and set the zoom factor so most of Australia shows on the screen.
-        googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(-23.684, 133.903), 4));
-
-        // Set listeners for click events.
-        googleMap.setOnPolylineClickListener(this);
-        googleMap.setOnPolygonClickListener(this);
+            Log.i("Resumen", resumen);
+        }
     }
+
     // [END maps_poly_activity_on_map_ready]
 
     // [START maps_poly_activity_style_polyline]

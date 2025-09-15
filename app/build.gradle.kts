@@ -75,6 +75,7 @@ dependencies {
     androidTestImplementation(libs.espressoCore)
     implementation("com.google.maps.android:android-maps-utils:2.2.5")
     implementation("xmlpull:xmlpull:1.1.3.4d_b4_min")
+
 }
 configurations.all {
     exclude(group = "xmlpull", module = "xmlpull")
